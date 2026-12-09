@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Checklist 手機管理</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="bar">
+  <button class="ghost" id="back" hidden aria-label="返回">‹</button>
+  <h1 id="title">Checklist 手機管理</h1>
+  <button class="ghost" id="settings-btn" aria-label="設定">⚙</button>
+</header>
+
+<main>
+  <!-- Setup: GitHub token -->
+  <section id="v-setup" hidden>
+    <div class="card pad">
+      <h2>連接 GitHub</h2>
+      <p class="dim">貼上一把只開放「網站 repo 的 Contents 讀寫」的 fine-grained token。它只會存在這支手機的瀏覽器裡。</p>
+      <label>Repo<input id="s-repo" placeholder="yfanTW/yfan_cards" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label>Branch<input id="s-branch" placeholder="main" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label>Token<input id="s-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <div class="err" id="s-err"></div>
+      <div class="row"><button class="primary" id="s-save">連接</button><button id="s-logout" class="danger" hidden>移除 token</button></div>
+      <p class="dim small">建立 token：GitHub → Settings → Developer settings → Fine-grained tokens → 只選網站 repo → Repository permissions 的 <b>Contents: Read and write</b>。</p>
+    </div>
+  </section>
+
+  <!-- Product list -->
+  <section id="v-products" hidden>
+    <div id="plist" class="list"></div>
+  </section>
+
+  <!-- Cards of one product -->
+  <section id="v-cards" hidden>
+    <div class="sticky">
+      <input id="q" type="search" placeholder="搜尋卡號、球員、球隊…" autocomplete="off">
+      <div class="chips">
+        <select id="fset"></select>
+        <button class="chip" id="fpulled-only" data-on="0">只看追蹤 Pulled</button>
+      </div>
+      <div class="dim small" id="count"></div>
+    </div>
+    <div id="clist" class="list"></div>
+  </section>
+
+  <!-- Edit one card -->
+  <section id="v-card" hidden>
+    <div class="card pad">
+      <div class="dim small" id="e-where"></div>
+      <label>卡號<input id="e-no" disabled></label>
+      <label>球員<input id="e-player"></label>
+      <label>球隊<input id="e-team" list="dl-teams"><span class="dim small">多人卡用「 / 」分隔，順序和球員一致</span></label>
+      <div class="row wrap">
+        <label class="check"><input type="checkbox" id="e-rc"> RC</label>
+        <label class="check" id="e-first-wrap"><input type="checkbox" id="e-first"> 1st</label>
+        <label class="check pulled" id="e-pulled-wrap"><input type="checkbox" id="e-pulled"> 已抽出（Pulled）</label>
+      </div>
+      <label>Tags<input id="e-tags" placeholder="SP, SSP"></label>
+      <label>備註<input id="e-note"></label>
+      <div id="e-ref-wrap">
+        <div class="lbl">參考圖片</div>
+        <div class="refbox"><img id="e-ref" alt="" hidden><span id="e-ref-none" class="dim">沒有圖片</span></div>
+        <div class="row wrap">
+          <label class="btn">📷 拍照 / 選圖<input type="file" id="e-file" accept="image/*" hidden></label>
+          <button id="e-ref-rm" class="danger">移除圖片</button>
+        </div>
+      </div>
+      <div class="row"><button id="e-cancel">取消</button><button class="primary" id="e-ok">完成</button></div>
+    </div>
+  </section>
+
+  <!-- Review & publish -->
+  <section id="v-review" hidden>
+    <div class="card pad">
+      <h2>待發布的變更</h2>
+      <div id="r-list"></div>
+      <label>Commit 說明<input id="r-msg"></label>
+      <div class="err" id="r-err"></div>
+      <div class="row"><button id="r-discard" class="danger">全部放棄</button><button class="primary" id="r-go">🚀 發布</button></div>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" hidden>待發布 <b id="fab-n">0</b></button>
+<datalist id="dl-teams"></datalist>
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy" hidden><div class="spin"></div><div id="busy-msg">處理中…</div></div>
+
+<script src="github.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

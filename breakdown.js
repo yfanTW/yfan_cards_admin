@@ -84,7 +84,7 @@
     ctx.fillText(fit(ctx, opt.set.toUpperCase(), W - 200), W / 2, 130);
     ctx.fillStyle = "#dbe7ff"; ctx.font = `500 26px ${FONT}`; ctx.fillText(spaced("PLAYER / TEAM BREAKDOWN"), W / 2, 176);
     ctx.fillStyle = "#b9ccf5"; ctx.font = `600 20px ${FONT}`;
-    ctx.fillText(spaced(`${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED`), W / 2, 214);
+    ctx.fillText(spaced(`${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED  •  UPDATED ${stamp(opt.updated)}`), W / 2, 214);
     ctx.fillStyle = "#e0344a"; ctx.fillRect(0, TOP - 16, W, 5);
 
     // Team boxes
@@ -113,15 +113,14 @@
         g.players.forEach((p, pi) => {
           const ly = y + HEAD + BOXPAD + pi * LINE;
           if (pi % 2) { ctx.fillStyle = "#e6ecf8"; ctx.fillRect(x + 6, ly + 1, boxW - 12, LINE); }
-          // Checkbox: empty square, or a filled green box with a white check when pulled.
+          // Checkbox: empty square, with a red tick when pulled.
           const bx = x + 12, by = ly + 6, bs = 18;
-          if (p.pulled) {
-            ctx.fillStyle = "#1f9d55"; ctx.fillRect(bx, by, bs, bs);
-            ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
-            ctx.beginPath(); ctx.moveTo(bx + 4, by + 9.5); ctx.lineTo(bx + 7.5, by + 13); ctx.lineTo(bx + 14, by + 5); ctx.stroke();
-          } else {
-            ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, bs, bs);
-            ctx.strokeStyle = "#2a3247"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bs - 2, bs - 2);
+          ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, bs, bs);
+          ctx.strokeStyle = "#2a3247"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bs - 2, bs - 2);
+          if (p.pulled) {   // red tick that overshoots the box a little, like a pen mark
+            ctx.strokeStyle = "#e0242f"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+            ctx.beginPath(); ctx.moveTo(bx + 3, by + 9); ctx.lineTo(bx + 8, by + 15); ctx.lineTo(bx + 20, by - 3); ctx.stroke();
+            ctx.lineCap = "butt"; ctx.lineJoin = "miter";
           }
           ctx.fillStyle = "#151a28";
           const name = fitFont(ctx, p.name, boxW - 50, 500, 20, 15);
@@ -133,8 +132,7 @@
 
     // Footer
     ctx.textAlign = "left"; ctx.fillStyle = "#e8f0ff"; ctx.font = `500 18px ${FONT}`;
-    const d = opt.updated || new Date().toISOString().slice(0, 10);
-    ctx.fillText(`Updated ${d}.  Checked players have been pulled.  Players sorted alphabetically within each team.`, PAD, H - 28);
+    ctx.fillText(`Checklist last updated ${stamp(opt.updated)}.  Checked players have been pulled.  Players sorted alphabetically within each team.`, PAD, H - 28);
     return cv;
   }
 
@@ -142,6 +140,25 @@
   function fitFont(ctx, text, max, weight, size, min) {
     for (let px = size; px >= min; px--) { ctx.font = `${weight} ${px}px ${FONT}`; if (ctx.measureText(text).width <= max) return text; }
     return fit(ctx, text, max);
+  }
+
+  // Last-modified label: a Date → "2026-12-10 14:32 (GMT+8)" in the viewer's time zone; a string is used as is.
+  function stamp(v) {
+    if (!v) return "—";
+    if (!(v instanceof Date)) return String(v);
+    const z = n => String(n).padStart(2, "0"), off = -v.getTimezoneOffset();
+    const tz = "GMT" + (off >= 0 ? "+" : "-") + Math.floor(Math.abs(off) / 60) + (Math.abs(off) % 60 ? ":" + z(Math.abs(off) % 60) : "");
+    return `${v.getFullYear()}-${z(v.getMonth() + 1)}-${z(v.getDate())} ${z(v.getHours())}:${z(v.getMinutes())} (${tz})`;
+  }
+
+  // Date of the last commit that touched a file, via the public GitHub API (null if unavailable).
+  async function lastCommit(repo, path, headers) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/commits?per_page=1&path=${path.split("/").map(encodeURIComponent).join("/")}`, { headers: headers || {} });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j[0] ? new Date(j[0].commit.committer.date) : null;
+    } catch (e) { return null; }
   }
 
   function spaced(s) { return s.split("").join(" "); }
@@ -180,5 +197,5 @@
     }, "image/png");
   }
 
-  window.Breakdown = { open, draw, groupByTeam };
+  window.Breakdown = { open, draw, groupByTeam, lastCommit, stamp };
 })();

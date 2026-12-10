@@ -128,10 +128,17 @@ async function openCards(slug, resetFilters) {
   renderCards();
 }
 // Team breakdown image of a pulled-tracked set, including this phone's unpublished edits.
-$("bdbtn").onclick = () => {
+$("bdbtn").onclick = async () => {
   const prod = CACHE[SLUG]; const ps = prod.pulled_sets || [];
   const set = ps.includes(F.set) ? F.set : ps[0];
-  Breakdown.open({ product: prod.name, set, teams: TEAMS, cards: prod.cards.filter(c => c.set === set).map(c => merged(SLUG, c)) });
+  // With unpublished edits on this phone the image shows them, so label it with "now".
+  let updated;
+  if (Object.keys(PATCH[SLUG] || {}).length) updated = Breakdown.stamp(new Date()) + " · 含未發布的修改";
+  else {
+    busy("讀取更新時間…");
+    try { updated = await Breakdown.lastCommit(GH.repo, `data/products/${SLUG}.json`, { Authorization: `Bearer ${GH.token}` }); } finally { busy(); }
+  }
+  Breakdown.open({ product: prod.name, set, teams: TEAMS, cards: prod.cards.filter(c => c.set === set).map(c => merged(SLUG, c)), updated });
 };
 function renderCards() {
   const prod = CACHE[SLUG]; const q = norm(F.q).trim();

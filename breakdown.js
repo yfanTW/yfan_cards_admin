@@ -113,16 +113,19 @@
         g.players.forEach((p, pi) => {
           const ly = y + HEAD + BOXPAD + pi * LINE;
           if (pi % 2) { ctx.fillStyle = "#e6ecf8"; ctx.fillRect(x + 6, ly + 1, boxW - 12, LINE); }
-          ctx.fillStyle = p.pulled ? "#9aa3b5" : "#1c2233";
-          ctx.fillRect(x + 14, ly + 10, 10, 10);
-          ctx.fillStyle = p.pulled ? "#8a93a6" : "#151a28";
-          const name = fitFont(ctx, p.name, boxW - 46, 500, 20, 15);
-          ctx.fillText(name, x + 34, ly + 22);
+          // Checkbox: empty square, or a filled green box with a white check when pulled.
+          const bx = x + 12, by = ly + 6, bs = 18;
           if (p.pulled) {
-            const nw = ctx.measureText(name).width;
-            ctx.strokeStyle = "#d62f3d"; ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.moveTo(x + 30, ly + 15); ctx.lineTo(x + 38 + nw, ly + 15); ctx.stroke();
+            ctx.fillStyle = "#1f9d55"; ctx.fillRect(bx, by, bs, bs);
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
+            ctx.beginPath(); ctx.moveTo(bx + 4, by + 9.5); ctx.lineTo(bx + 7.5, by + 13); ctx.lineTo(bx + 14, by + 5); ctx.stroke();
+          } else {
+            ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, bs, bs);
+            ctx.strokeStyle = "#2a3247"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bs - 2, bs - 2);
           }
+          ctx.fillStyle = "#151a28";
+          const name = fitFont(ctx, p.name, boxW - 50, 500, 20, 15);
+          ctx.fillText(name, x + 38, ly + 22);
         });
       });
       y += rowH[ri] + GAP;
@@ -131,7 +134,7 @@
     // Footer
     ctx.textAlign = "left"; ctx.fillStyle = "#e8f0ff"; ctx.font = `500 18px ${FONT}`;
     const d = opt.updated || new Date().toISOString().slice(0, 10);
-    ctx.fillText(`Updated ${d}.  Struck-through players have been pulled.  Players sorted alphabetically within each team.`, PAD, H - 28);
+    ctx.fillText(`Updated ${d}.  Checked players have been pulled.  Players sorted alphabetically within each team.`, PAD, H - 28);
     return cv;
   }
 

@@ -12,8 +12,7 @@
   const FONT = '"Segoe UI", "Helvetica Neue", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif';
 
   function split(s) { return String(s || "").split(" / ").map(x => x.trim()).filter(Boolean); }
-  function lastName(n) { const p = n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").trim().split(/\s+/); return p[p.length - 1]; }
-  function cmpName(a, b) { return lastName(a).localeCompare(lastName(b)) || a.localeCompare(b); }
+  function cmpName(a, b) { return a.localeCompare(b, "en", { sensitivity: "base" }); }
 
   function groupByTeam(cards, teams) {
     const legacy = (teams && teams.legacy) || {};
@@ -123,7 +122,7 @@
     // Footer
     ctx.textAlign = "left"; ctx.fillStyle = "#e8f0ff"; ctx.font = `500 18px ${FONT}`;
     const d = opt.updated || new Date().toISOString().slice(0, 10);
-    ctx.fillText(`Updated ${d}.  Struck-through players have been pulled.  Players sorted by last name within each team.`, PAD, H - 28);
+    ctx.fillText(`Updated ${d}.  Struck-through players have been pulled.  Players sorted alphabetically within each team.`, PAD, H - 28);
     return cv;
   }
 

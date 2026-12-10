@@ -8,7 +8,12 @@
  *     teams:   teams.json object ({teams, legacy}); used for colors and legacy → franchise
  */
 (function () {
-  const W = 1800, PAD = 44, GAP = 18, COLS = 6;
+  // Two layouts: "wide" (landscape, 6 columns, height grows with the list) and
+  // "tall" (one phone screen, 1080×2340 = 9:19.5, 4 columns; line height shrinks to fit).
+  const LAYOUTS = {
+    wide: { W: 1800, PAD: 44, GAP: 18, COLS: 6, NAME: 20, TOP: 250 },
+    tall: { W: 1080, H: 2340, PAD: 20, GAP: 10, COLS: 4, NAME: 20, TOP: 290 },
+  };
   const FONT = '"Segoe UI", "Helvetica Neue", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif';
 
   function split(s) { return String(s || "").split(" / ").map(x => x.trim()).filter(Boolean); }
@@ -54,14 +59,23 @@
   }
 
   function draw(opt) {
+    const L = LAYOUTS[opt.layout] || LAYOUTS.wide, tall = L === LAYOUTS.tall;
+    const { W, PAD, GAP, COLS } = L;
     const groups = groupByTeam(opt.cards, opt.teams);
     const boxW = (W - PAD * 2 - GAP * (COLS - 1)) / COLS;
-    const HEAD = 44, LINE = 30, BOXPAD = 12, MINROWS = 4;
+    const HEAD = tall ? 38 : 44, BOXPAD = tall ? 6 : 12, MINROWS = tall ? 2 : 4;
+    const TOP = L.TOP, FOOT = tall ? 84 : 70;
     const rows = [];
     for (let i = 0; i < groups.length; i += COLS) rows.push(groups.slice(i, i + COLS));
-    const rowH = rows.map(r => HEAD + BOXPAD * 2 + LINE * Math.max(MINROWS, ...r.map(g => g.players.length)));
-    const TOP = 250, FOOT = 70;
-    const H = TOP + rowH.reduce((a, b) => a + b, 0) + GAP * Math.max(0, rows.length - 1) + FOOT;
+    const lines = rows.map(r => Math.max(MINROWS, ...r.map(g => g.players.length)));
+    let LINE = 30;
+    if (tall) {   // fit everything into the fixed phone height (never below 18px lines)
+      const fixed = TOP + 6 + FOOT + GAP * Math.max(0, rows.length - 1) + rows.length * (HEAD + BOXPAD * 2);
+      LINE = Math.max(18, Math.min(32, Math.floor((L.H - fixed) / lines.reduce((a, b) => a + b, 0))));
+    }
+    const rowH = lines.map(n => HEAD + BOXPAD * 2 + LINE * n);
+    const H = Math.max(tall ? L.H : 0, TOP + 6 + rowH.reduce((a, b) => a + b, 0) + GAP * Math.max(0, rows.length - 1) + FOOT);
+    const NAMEPX = Math.min(L.NAME, Math.round(LINE * 0.78)), BS = Math.min(18, LINE - 6);
 
     const cv = document.createElement("canvas");
     cv.width = W; cv.height = H;
@@ -79,12 +93,17 @@
     const total = groups.reduce((n, g) => n + g.players.length, 0);
     const pulled = groups.reduce((n, g) => n + g.players.filter(p => p.pulled).length, 0);
     ctx.textAlign = "center"; ctx.fillStyle = "#cfe0ff";
-    ctx.font = `600 26px ${FONT}`; ctx.fillText(spaced(opt.product.toUpperCase()), W / 2, 62);
-    ctx.fillStyle = "#fff"; ctx.font = `800 58px ${FONT}`;
-    ctx.fillText(fit(ctx, opt.set.toUpperCase(), W - 200), W / 2, 130);
+    ctx.fillText(spaced(fitFont(ctx, opt.product.toUpperCase(), W - 80, 600, 26, 16)), W / 2, 62);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(fitFont(ctx, opt.set.toUpperCase(), W - (tall ? 60 : 200), 800, 58, 30), W / 2, 130);
     ctx.fillStyle = "#dbe7ff"; ctx.font = `500 26px ${FONT}`; ctx.fillText(spaced("PLAYER / TEAM BREAKDOWN"), W / 2, 176);
     ctx.fillStyle = "#b9ccf5"; ctx.font = `600 20px ${FONT}`;
-    ctx.fillText(spaced(`${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED  •  UPDATED ${stamp(opt.updated)}`), W / 2, 214);
+    if (tall) {   // stats on two lines so they fit the narrow width
+      ctx.fillText(spaced(`${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED`), W / 2, 214);
+      ctx.fillText(spaced(`UPDATED ${stamp(opt.updated)}`), W / 2, 246);
+    } else {
+      ctx.fillText(spaced(`${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED  •  UPDATED ${stamp(opt.updated)}`), W / 2, 214);
+    }
     ctx.fillStyle = "#e0344a"; ctx.fillRect(0, TOP - 16, W, 5);
 
     // Team boxes
@@ -104,27 +123,27 @@
         ctx.font = `800 21px ${FONT}`;
         const cw = ctx.measureText(cnt).width, pw = cw + 18;
         ctx.fillStyle = "rgba(10,14,30,0.78)";
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + boxW - pw - 7, y + 8, pw, 28, 14) : ctx.rect(x + boxW - pw - 7, y + 8, pw, 28); ctx.fill();
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + boxW - pw - 7, y + HEAD / 2 - 14, pw, 28, 14) : ctx.rect(x + boxW - pw - 7, y + HEAD / 2 - 14, pw, 28); ctx.fill();
         ctx.textAlign = "right"; ctx.fillStyle = got ? "#ffd84d" : "#fff";
-        ctx.fillText(cnt, x + boxW - 16, y + 29);
+        ctx.fillText(cnt, x + boxW - 16, y + HEAD / 2 + 7);
         ctx.textAlign = "left"; ctx.fillStyle = isLight(g.color) ? "#141a2b" : "#fff";
-        ctx.fillText(fitFont(ctx, g.team.toUpperCase(), boxW - pw - 26, 800, 19, 13), x + 12, y + 29);
+        ctx.fillText(fitFont(ctx, g.team.toUpperCase(), boxW - pw - 22, 800, 19, 12), x + 10, y + HEAD / 2 + 7);
 
         g.players.forEach((p, pi) => {
           const ly = y + HEAD + BOXPAD + pi * LINE;
           if (pi % 2) { ctx.fillStyle = "#e6ecf8"; ctx.fillRect(x + 6, ly + 1, boxW - 12, LINE); }
           // Checkbox: empty square, with a red tick when pulled.
-          const bx = x + 12, by = ly + 6, bs = 18;
+          const bs = BS, bx = x + 10, by = ly + (LINE - bs) / 2;
           ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, bs, bs);
           ctx.strokeStyle = "#2a3247"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bs - 2, bs - 2);
           if (p.pulled) {   // red tick that overshoots the box a little, like a pen mark
             ctx.strokeStyle = "#e0242f"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
-            ctx.beginPath(); ctx.moveTo(bx + 3, by + 9); ctx.lineTo(bx + 8, by + 15); ctx.lineTo(bx + 20, by - 3); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(bx + bs * 0.17, by + bs * 0.5); ctx.lineTo(bx + bs * 0.44, by + bs * 0.83); ctx.lineTo(bx + bs * 1.1, by - bs * 0.17); ctx.stroke();
             ctx.lineCap = "butt"; ctx.lineJoin = "miter";
           }
           ctx.fillStyle = "#151a28";
-          const name = fitFont(ctx, p.name, boxW - 50, 500, 20, 15);
-          ctx.fillText(name, x + 38, ly + 22);
+          const name = fitFont(ctx, p.name, boxW - bs - 30, 500, NAMEPX, Math.min(15, NAMEPX));
+          ctx.fillText(name, bx + bs + 10, ly + LINE / 2 + NAMEPX * 0.36);
         });
       });
       y += rowH[ri] + GAP;
@@ -132,7 +151,9 @@
 
     // Footer
     ctx.textAlign = "left"; ctx.fillStyle = "#e8f0ff"; ctx.font = `500 18px ${FONT}`;
-    ctx.fillText(`Checklist last updated ${stamp(opt.updated)}.  Checked players have been pulled.  Players sorted alphabetically within each team.`, PAD, H - 28);
+    const foot = [`Checklist last updated ${stamp(opt.updated)}.`, "Checked players have been pulled.  Players sorted alphabetically within each team."];
+    if (tall) { ctx.fillText(foot[0], PAD, H - 56); ctx.fillText(foot[1], PAD, H - 28); }
+    else ctx.fillText(foot.join("  "), PAD, H - 28);
     return cv;
   }
 
@@ -164,8 +185,11 @@
   function spaced(s) { return s.split("").join(" "); }
 
   function open(opt) {
+    // Default: portrait on a phone-sized screen, landscape otherwise; remembered once chosen.
+    let saved = null; try { saved = localStorage.getItem("bd-layout"); } catch (e) {}
+    opt = { ...opt, layout: opt.layout || saved || (window.innerWidth < 700 ? "tall" : "wide") };
     const cv = draw(opt);
-    const name = `${opt.set}`.replace(/[^\w-]+/g, "_") + ".png";
+    const name = `${opt.set}`.replace(/[^\w-]+/g, "_") + (opt.layout === "tall" ? "_portrait" : "") + ".png";
     let dlg = document.getElementById("bd-dlg");
     if (!dlg) {
       dlg = document.createElement("div");
@@ -175,17 +199,26 @@
         #bd-dlg .bd-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
         #bd-dlg button,#bd-dlg a{font:600 15px system-ui,sans-serif;padding:9px 16px;border-radius:8px;border:1px solid #3a4560;background:#1d2435;color:#eef2fa;text-decoration:none;cursor:pointer}
         #bd-dlg .bd-pri{background:#2563eb;border-color:#2563eb}
+        #bd-dlg .bd-seg{display:inline-flex}
+        #bd-dlg .bd-seg button{border-radius:0}
+        #bd-dlg .bd-seg button:first-child{border-radius:8px 0 0 8px}
+        #bd-dlg .bd-seg button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+        #bd-dlg .bd-seg button.on{background:#334155;border-color:#64748b}
         #bd-dlg .bd-img{flex:1;overflow:auto;width:100%;display:flex;justify-content:center;align-items:flex-start}
         #bd-dlg img{max-width:100%;height:auto;box-shadow:0 6px 30px #000}
         #bd-dlg .bd-hint{color:#9aa6bd;font:13px system-ui,sans-serif}
       </style>
-      <div class="bd-bar"><a class="bd-pri" id="bd-dl">⬇ 下載圖片</a><button id="bd-share" hidden>分享</button><button id="bd-close">關閉</button></div>
+      <div class="bd-bar"><span class="bd-seg"><button data-l="wide">▭ 橫式</button><button data-l="tall">▯ 直式（手機）</button></span><a class="bd-pri" id="bd-dl">⬇ 下載圖片</a><button id="bd-share" hidden>分享</button><button id="bd-close">關閉</button></div>
       <div class="bd-hint">手機可以長按圖片存到相簿</div>
       <div class="bd-img"><img id="bd-img" alt=""></div>`;
       document.body.appendChild(dlg);
       dlg.querySelector("#bd-close").onclick = () => dlg.remove();
       dlg.addEventListener("click", e => { if (e.target === dlg) dlg.remove(); });
     }
+    dlg.querySelectorAll("[data-l]").forEach(b => {
+      b.classList.toggle("on", b.dataset.l === opt.layout);
+      b.onclick = () => { try { localStorage.setItem("bd-layout", b.dataset.l); } catch (e) {} open({ ...opt, layout: b.dataset.l }); };
+    });
     cv.toBlob(blob => {
       const url = URL.createObjectURL(blob);
       dlg.querySelector("#bd-img").src = url;

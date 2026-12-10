@@ -41,6 +41,11 @@
     return `rgb(${c.join(",")})`;
   }
 
+  function isLight(hex) {
+    const n = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 160;
+  }
+
   function fit(ctx, text, max) {
     if (ctx.measureText(text).width <= max) return text;
     let t = text;
@@ -95,11 +100,15 @@
         ctx.fillStyle = "#e0344a"; ctx.fillRect(x, y + HEAD, boxW, 3);
         const got = g.players.filter(p => p.pulled).length;
         const cnt = `${got}/${g.players.length}`;
-        ctx.textAlign = "right"; ctx.fillStyle = got ? "#ffe066" : "#fff"; ctx.font = `800 21px ${FONT}`;
-        ctx.fillText(cnt, x + boxW - 12, y + 29);
-        const cw = ctx.measureText(cnt).width;
-        ctx.textAlign = "left"; ctx.fillStyle = "#fff";
-        ctx.fillText(fitFont(ctx, g.team.toUpperCase(), boxW - cw - 30, 800, 19, 13), x + 12, y + 29);
+        // Count sits on a dark pill so it stays readable on light team colors (Brewers, Pirates…).
+        ctx.font = `800 21px ${FONT}`;
+        const cw = ctx.measureText(cnt).width, pw = cw + 18;
+        ctx.fillStyle = "rgba(10,14,30,0.78)";
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + boxW - pw - 7, y + 8, pw, 28, 14) : ctx.rect(x + boxW - pw - 7, y + 8, pw, 28); ctx.fill();
+        ctx.textAlign = "right"; ctx.fillStyle = got ? "#ffd84d" : "#fff";
+        ctx.fillText(cnt, x + boxW - 16, y + 29);
+        ctx.textAlign = "left"; ctx.fillStyle = isLight(g.color) ? "#141a2b" : "#fff";
+        ctx.fillText(fitFont(ctx, g.team.toUpperCase(), boxW - pw - 26, 800, 19, 13), x + 12, y + 29);
 
         g.players.forEach((p, pi) => {
           const ly = y + HEAD + BOXPAD + pi * LINE;

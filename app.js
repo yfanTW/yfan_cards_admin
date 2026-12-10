@@ -123,9 +123,16 @@ async function openCards(slug, resetFilters) {
   $("fset").innerHTML = `<option value="">所有子系列（${prod.cards.length}）</option>` + sets.map(s => `<option value="${esc(s)}" ${s === F.set ? "selected" : ""}>${tracks(prod, { set: s }) ? "★ " : ""}${esc(s)}（${prod.cards.filter(c => c.set === s).length}）</option>`).join("");
   $("fpulled-only").hidden = !(prod.pulled_sets || []).length;
   $("fpulled-only").dataset.on = F.tracked ? "1" : "0";
+  $("bdbtn").hidden = !(prod.pulled_sets || []).length;
   show("cards", prod.name, () => openProducts());
   renderCards();
 }
+// Team breakdown image of a pulled-tracked set, including this phone's unpublished edits.
+$("bdbtn").onclick = () => {
+  const prod = CACHE[SLUG]; const ps = prod.pulled_sets || [];
+  const set = ps.includes(F.set) ? F.set : ps[0];
+  Breakdown.open({ product: prod.name, set, teams: TEAMS, cards: prod.cards.filter(c => c.set === set).map(c => merged(SLUG, c)) });
+};
 function renderCards() {
   const prod = CACHE[SLUG]; const q = norm(F.q).trim();
   const rows = prod.cards.map(c => merged(SLUG, c)).filter(c =>

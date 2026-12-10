@@ -208,7 +208,7 @@
         #bd-dlg img{max-width:100%;height:auto;box-shadow:0 6px 30px #000}
         #bd-dlg .bd-hint{color:#9aa6bd;font:13px system-ui,sans-serif}
       </style>
-      <div class="bd-bar"><span class="bd-seg"><button data-l="wide">▭ 橫式</button><button data-l="tall">▯ 直式（手機）</button></span><a class="bd-pri" id="bd-dl">⬇ 下載圖片</a><button id="bd-share" hidden>分享</button><button id="bd-close">關閉</button></div>
+      <div class="bd-bar"><span class="bd-seg"><button data-l="wide">▭ 橫式</button><button data-l="tall">▯ 直式</button></span><a class="bd-pri" id="bd-dl">⬇ 下載圖片</a><button id="bd-share" hidden>分享</button><button id="bd-close">關閉</button></div>
       <div class="bd-hint">手機可以長按圖片存到相簿</div>
       <div class="bd-img"><img id="bd-img" alt=""></div>`;
       document.body.appendChild(dlg);

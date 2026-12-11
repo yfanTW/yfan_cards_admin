@@ -118,7 +118,7 @@
         ctx.fillStyle = hg; ctx.fillRect(x, y, boxW, HEAD);
         ctx.fillStyle = "#e0344a"; ctx.fillRect(x, y + HEAD, boxW, 3);
         const got = g.players.filter(p => p.pulled).length;
-        const cnt = `${got}/${g.players.length}`;
+        const cnt = `${g.players.length - got}/${g.players.length}`;   // still available / total
         // Count sits on a dark pill so it stays readable on light team colors (Brewers, Pirates…).
         ctx.font = `800 21px ${FONT}`;
         const cw = ctx.measureText(cnt).width, pw = cw + 18;

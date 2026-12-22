@@ -58,6 +58,14 @@
     return t + "…";
   }
 
+  // Looks for a team whose players have all been pulled.
+  const DONE = {
+    gray:  { body: "#c8cdd6", head: ["#4b5563", "#6b7280"], rule: "#9ca3af", headText: "#fff", nameText: "#5b6270" },
+    gold:  { body: "#fff4cc", head: ["#a8740a", "#f2c230"], rule: "#a8740a", headText: "#2a1d00", border: "#d9a514" },
+    green: { body: "#dcf5e3", head: ["#166534", "#22a35a"], rule: "#166534", headText: "#fff", border: "#22a35a" },
+    stamp: { body: "#eceff4", nameText: "#6b7280", stamp: "ALL PULLED", stampColor: "#d4202c", pill: "#d4202c", pillText: "#fff" },
+  };
+
   function draw(opt) {
     const L = LAYOUTS[opt.layout] || LAYOUTS.wide, tall = L === LAYOUTS.tall;
     const { W, PAD, GAP, COLS } = L;
@@ -112,26 +120,29 @@
       r.forEach((g, ci) => {
         const x = PAD + ci * (boxW + GAP), h = rowH[ri];
         ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(x + 4, y + 5, boxW, h);
-        ctx.fillStyle = "#f4f7fd"; ctx.fillRect(x, y, boxW, h);
-        const hg = ctx.createLinearGradient(x, 0, x + boxW, 0);
-        hg.addColorStop(0, shade(g.color, -0.15)); hg.addColorStop(1, shade(g.color, 0.15));
-        ctx.fillStyle = hg; ctx.fillRect(x, y, boxW, HEAD);
-        ctx.fillStyle = "#e0344a"; ctx.fillRect(x, y + HEAD, boxW, 3);
         const got = g.players.filter(p => p.pulled).length;
+        // A team whose players are all pulled gets the "done" look (opt.doneStyle).
+        const D = got && got === g.players.length ? DONE[opt.doneStyle || "stamp"] : null;
+        ctx.fillStyle = D ? D.body : "#f4f7fd"; ctx.fillRect(x, y, boxW, h);
+        const hg = ctx.createLinearGradient(x, 0, x + boxW, 0);
+        const hc = D && D.head ? D.head : [shade(g.color, -0.15), shade(g.color, 0.15)];
+        hg.addColorStop(0, hc[0]); hg.addColorStop(1, hc[1]);
+        ctx.fillStyle = hg; ctx.fillRect(x, y, boxW, HEAD);
+        ctx.fillStyle = D && D.rule ? D.rule : "#e0344a"; ctx.fillRect(x, y + HEAD, boxW, 3);
         const cnt = `${g.players.length - got}/${g.players.length}`;   // still available / total
         // Count sits on a dark pill so it stays readable on light team colors (Brewers, Pirates…).
         ctx.font = `800 21px ${FONT}`;
         const cw = ctx.measureText(cnt).width, pw = cw + 18;
-        ctx.fillStyle = "rgba(10,14,30,0.78)";
+        ctx.fillStyle = D && D.pill ? D.pill : "rgba(10,14,30,0.78)";
         ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + boxW - pw - 7, y + HEAD / 2 - 14, pw, 28, 14) : ctx.rect(x + boxW - pw - 7, y + HEAD / 2 - 14, pw, 28); ctx.fill();
-        ctx.textAlign = "right"; ctx.fillStyle = got ? "#ffd84d" : "#fff";
+        ctx.textAlign = "right"; ctx.fillStyle = D && D.pillText ? D.pillText : got ? "#ffd84d" : "#fff";
         ctx.fillText(cnt, x + boxW - 16, y + HEAD / 2 + 7);
-        ctx.textAlign = "left"; ctx.fillStyle = isLight(g.color) ? "#141a2b" : "#fff";
+        ctx.textAlign = "left"; ctx.fillStyle = (D && D.headText) || (isLight(g.color) ? "#141a2b" : "#fff");
         ctx.fillText(fitFont(ctx, g.team.toUpperCase(), boxW - pw - 22, 800, 19, 12), x + 10, y + HEAD / 2 + 7);
 
         g.players.forEach((p, pi) => {
           const ly = y + HEAD + BOXPAD + pi * LINE;
-          if (pi % 2) { ctx.fillStyle = "#e6ecf8"; ctx.fillRect(x + 6, ly + 1, boxW - 12, LINE); }
+          if (pi % 2) { ctx.fillStyle = D ? "rgba(0,0,0,0.05)" : "#e6ecf8"; ctx.fillRect(x + 6, ly + 1, boxW - 12, LINE); }
           // Checkbox: empty square, with a red tick when pulled.
           const bs = BS, bx = x + 10, by = ly + (LINE - bs) / 2;
           ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, bs, bs);
@@ -141,10 +152,19 @@
             ctx.beginPath(); ctx.moveTo(bx + bs * 0.17, by + bs * 0.5); ctx.lineTo(bx + bs * 0.44, by + bs * 0.83); ctx.lineTo(bx + bs * 1.1, by - bs * 0.17); ctx.stroke();
             ctx.lineCap = "butt"; ctx.lineJoin = "miter";
           }
-          ctx.fillStyle = "#151a28";
+          ctx.fillStyle = D && D.nameText ? D.nameText : "#151a28";
           const name = fitFont(ctx, p.name, boxW - bs - 30, 500, NAMEPX, Math.min(15, NAMEPX));
           ctx.fillText(name, bx + bs + 10, ly + LINE / 2 + NAMEPX * 0.36);
         });
+        if (D && D.border) { ctx.strokeStyle = D.border; ctx.lineWidth = 4; ctx.strokeRect(x + 2, y + 2, boxW - 4, h - 4); }
+        if (D && D.stamp) {   // rotated rubber-stamp label across the box
+          ctx.save(); ctx.translate(x + boxW / 2, y + HEAD + (h - HEAD) / 2); ctx.rotate(-0.18);
+          ctx.font = `900 ${Math.min(30, boxW / 7)}px ${FONT}`; ctx.textAlign = "center";
+          const sw = ctx.measureText(D.stamp).width + 24;
+          ctx.globalAlpha = 0.85; ctx.strokeStyle = D.stampColor; ctx.lineWidth = 4;
+          ctx.strokeRect(-sw / 2, -24, sw, 48); ctx.fillStyle = D.stampColor; ctx.fillText(D.stamp, 0, 11);
+          ctx.globalAlpha = 1; ctx.restore(); ctx.textAlign = "left";
+        }
       });
       y += rowH[ri] + GAP;
     });
@@ -230,5 +250,5 @@
     }, "image/png");
   }
 
-  window.Breakdown = { open, draw, groupByTeam, lastCommit, stamp };
+  window.Breakdown = { open, draw, groupByTeam, lastCommit, stamp, DONE };
 })();

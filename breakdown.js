@@ -1,8 +1,9 @@
 /* Team breakdown image: draws one set's checklist grouped by team on a canvas.
- * Each team box shows "pulled/total" in the header, and pulled players are struck through.
+ * Each team box shows "still available/total" in the header, and pulled players are ticked.
+ * With hidePulled, pulled players are left out and fully pulled teams move to a strip at the bottom.
  * Self-contained (no dependencies), shared by the public site and the mobile admin.
  *
- *   Breakdown.open({ product, set, cards, teams, updated })
+ *   Breakdown.open({ product, set, cards, teams, updated, hidePulled })
  *     product: product name     set: set name
  *     cards:   [{player, team, pulled, no}]   (already limited to the set)
  *     teams:   teams.json object ({teams, legacy}); used for colors and legacy → franchise
@@ -69,10 +70,15 @@
   function draw(opt) {
     const L = LAYOUTS[opt.layout] || LAYOUTS.wide, tall = L === LAYOUTS.tall;
     const { W, PAD, GAP, COLS } = L;
-    const groups = groupByTeam(opt.cards, opt.teams);
+    const hide = !!opt.hidePulled;
+    const all = groupByTeam(opt.cards, opt.teams).map(g => ({ ...g, total: g.players.length, got: g.players.filter(p => p.pulled).length }));
+    const gone = hide ? all.filter(g => g.got === g.total) : [];   // listed in the bottom strip
+    const groups = hide ? all.filter(g => g.got < g.total).map(g => ({ ...g, players: g.players.filter(p => !p.pulled) })) : all;
     const boxW = (W - PAD * 2 - GAP * (COLS - 1)) / COLS;
     const HEAD = tall ? 38 : 44, BOXPAD = tall ? 6 : 12, MINROWS = tall ? 2 : 4;
-    const TOP = L.TOP, FOOT = tall ? 84 : 70;
+    const strip = gone.length ? wrapNames(gone.map(g => g.team), W - PAD * 2 - 40) : [];
+    const STRIP = strip.length ? 52 + strip.length * 28 : 0;
+    const TOP = L.TOP, FOOT = (tall ? 84 : 70) + (STRIP ? STRIP + GAP : 0);
     const rows = [];
     for (let i = 0; i < groups.length; i += COLS) rows.push(groups.slice(i, i + COLS));
     const lines = rows.map(r => Math.max(MINROWS, ...r.map(g => g.players.length)));
@@ -98,19 +104,21 @@
     ctx.globalAlpha = 1;
 
     // Header
-    const total = groups.reduce((n, g) => n + g.players.length, 0);
-    const pulled = groups.reduce((n, g) => n + g.players.filter(p => p.pulled).length, 0);
+    const total = all.reduce((n, g) => n + g.total, 0);
+    const pulled = all.reduce((n, g) => n + g.got, 0);
+    const stats = hide ? `${total - pulled} OF ${total} STILL AVAILABLE  •  ${plural(groups.length, "TEAM")}`
+      : `${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED`;
     ctx.textAlign = "center"; ctx.fillStyle = "#cfe0ff";
     ctx.fillText(spaced(fitFont(ctx, opt.product.toUpperCase(), W - 80, 600, 26, 16)), W / 2, 62);
     ctx.fillStyle = "#fff";
     ctx.fillText(fitFont(ctx, opt.set.toUpperCase(), W - (tall ? 60 : 200), 800, 58, 30), W / 2, 130);
-    ctx.fillStyle = "#dbe7ff"; ctx.font = `500 26px ${FONT}`; ctx.fillText(spaced("PLAYER / TEAM BREAKDOWN"), W / 2, 176);
+    ctx.fillStyle = "#dbe7ff"; ctx.font = `500 26px ${FONT}`; ctx.fillText(spaced(hide ? "STILL AVAILABLE BY TEAM" : "PLAYER / TEAM BREAKDOWN"), W / 2, 176);
     ctx.fillStyle = "#b9ccf5"; ctx.font = `600 20px ${FONT}`;
     if (tall) {   // stats on two lines so they fit the narrow width
-      ctx.fillText(spaced(`${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED`), W / 2, 214);
+      ctx.fillText(spaced(stats), W / 2, 214);
       ctx.fillText(spaced(`UPDATED ${stamp(opt.updated)}`), W / 2, 246);
     } else {
-      ctx.fillText(spaced(`${total} PLAYERS  •  ${groups.length} TEAMS  •  ${pulled} PULLED  •  UPDATED ${stamp(opt.updated)}`), W / 2, 214);
+      ctx.fillText(spaced(`${stats}  •  UPDATED ${stamp(opt.updated)}`), W / 2, 214);
     }
     ctx.fillStyle = "#e0344a"; ctx.fillRect(0, TOP - 16, W, 5);
 
@@ -120,22 +128,21 @@
       r.forEach((g, ci) => {
         const x = PAD + ci * (boxW + GAP), h = rowH[ri];
         ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(x + 4, y + 5, boxW, h);
-        const got = g.players.filter(p => p.pulled).length;
         // A team whose players are all pulled gets the "done" look (opt.doneStyle).
-        const D = got && got === g.players.length ? DONE[opt.doneStyle || "stamp"] : null;
+        const D = g.got && g.got === g.total ? DONE[opt.doneStyle || "stamp"] : null;
         ctx.fillStyle = D ? D.body : "#f4f7fd"; ctx.fillRect(x, y, boxW, h);
         const hg = ctx.createLinearGradient(x, 0, x + boxW, 0);
         const hc = D && D.head ? D.head : [shade(g.color, -0.15), shade(g.color, 0.15)];
         hg.addColorStop(0, hc[0]); hg.addColorStop(1, hc[1]);
         ctx.fillStyle = hg; ctx.fillRect(x, y, boxW, HEAD);
         ctx.fillStyle = D && D.rule ? D.rule : "#e0344a"; ctx.fillRect(x, y + HEAD, boxW, 3);
-        const cnt = `${g.players.length - got}/${g.players.length}`;   // still available / total
+        const cnt = `${g.total - g.got}/${g.total}`;   // still available / total
         // Count sits on a dark pill so it stays readable on light team colors (Brewers, Pirates…).
         ctx.font = `800 21px ${FONT}`;
         const cw = ctx.measureText(cnt).width, pw = cw + 18;
         ctx.fillStyle = D && D.pill ? D.pill : "rgba(10,14,30,0.78)";
         ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + boxW - pw - 7, y + HEAD / 2 - 14, pw, 28, 14) : ctx.rect(x + boxW - pw - 7, y + HEAD / 2 - 14, pw, 28); ctx.fill();
-        ctx.textAlign = "right"; ctx.fillStyle = D && D.pillText ? D.pillText : got ? "#ffd84d" : "#fff";
+        ctx.textAlign = "right"; ctx.fillStyle = D && D.pillText ? D.pillText : g.got ? "#ffd84d" : "#fff";
         ctx.fillText(cnt, x + boxW - 16, y + HEAD / 2 + 7);
         ctx.textAlign = "left"; ctx.fillStyle = (D && D.headText) || (isLight(g.color) ? "#141a2b" : "#fff");
         ctx.fillText(fitFont(ctx, g.team.toUpperCase(), boxW - pw - 22, 800, 19, 12), x + 10, y + HEAD / 2 + 7);
@@ -143,18 +150,20 @@
         g.players.forEach((p, pi) => {
           const ly = y + HEAD + BOXPAD + pi * LINE;
           if (pi % 2) { ctx.fillStyle = D ? "rgba(0,0,0,0.05)" : "#e6ecf8"; ctx.fillRect(x + 6, ly + 1, boxW - 12, LINE); }
-          // Checkbox: empty square, with a red tick when pulled.
-          const bs = BS, bx = x + 10, by = ly + (LINE - bs) / 2;
-          ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, bs, bs);
-          ctx.strokeStyle = "#2a3247"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bs - 2, bs - 2);
+          // Checkbox: empty square, with a red tick when pulled. Not drawn when pulled players are hidden.
+          const bs = BS, bx = x + 10, by = ly + (LINE - bs) / 2, tx = hide ? x + 14 : bx + bs + 10;
+          if (!hide) {
+            ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, bs, bs);
+            ctx.strokeStyle = "#2a3247"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bs - 2, bs - 2);
+          }
           if (p.pulled) {   // red tick that overshoots the box a little, like a pen mark
             ctx.strokeStyle = "#e0242f"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
             ctx.beginPath(); ctx.moveTo(bx + bs * 0.17, by + bs * 0.5); ctx.lineTo(bx + bs * 0.44, by + bs * 0.83); ctx.lineTo(bx + bs * 1.1, by - bs * 0.17); ctx.stroke();
             ctx.lineCap = "butt"; ctx.lineJoin = "miter";
           }
           ctx.fillStyle = D && D.nameText ? D.nameText : "#151a28";
-          const name = fitFont(ctx, p.name, boxW - bs - 30, 500, NAMEPX, Math.min(15, NAMEPX));
-          ctx.fillText(name, bx + bs + 10, ly + LINE / 2 + NAMEPX * 0.36);
+          const name = fitFont(ctx, p.name, x + boxW - 10 - tx, 500, NAMEPX, Math.min(15, NAMEPX));
+          ctx.fillText(name, tx, ly + LINE / 2 + NAMEPX * 0.36);
         });
         if (D && D.border) { ctx.strokeStyle = D.border; ctx.lineWidth = 4; ctx.strokeRect(x + 2, y + 2, boxW - 4, h - 4); }
         if (D && D.stamp) {   // rotated rubber-stamp label across the box
@@ -169,12 +178,35 @@
       y += rowH[ri] + GAP;
     });
 
+    // Strip with the fully pulled teams (hidePulled only)
+    if (STRIP) {
+      ctx.fillStyle = "rgba(10,14,30,0.55)"; ctx.fillRect(PAD, y, W - PAD * 2, STRIP);
+      ctx.fillStyle = "#d4202c"; ctx.fillRect(PAD, y, 6, STRIP);
+      ctx.textAlign = "left"; ctx.font = STRIPFONT;
+      ctx.fillStyle = "#ffd84d"; ctx.fillText(`ALL PULLED (${plural(gone.length, "TEAM")})`, PAD + 20, y + 30);
+      ctx.fillStyle = "#fff"; strip.forEach((t, i) => ctx.fillText(t, PAD + 20, y + 60 + i * 28));
+    }
+
     // Footer
     ctx.textAlign = "left"; ctx.fillStyle = "#e8f0ff"; ctx.font = `500 18px ${FONT}`;
-    const foot = [`Checklist last updated ${stamp(opt.updated)}.`, "Checked players have been pulled.  Players sorted alphabetically within each team."];
+    const foot = [`Checklist last updated ${stamp(opt.updated)}.`, (hide ? "Pulled players are hidden." : "Checked players have been pulled.") + "  Players sorted alphabetically within each team."];
     if (tall) { ctx.fillText(foot[0], PAD, H - 56); ctx.fillText(foot[1], PAD, H - 28); }
     else ctx.fillText(foot.join("  "), PAD, H - 28);
     return cv;
+  }
+
+  const STRIPFONT = `700 19px ${FONT}`;
+  function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "S"}`; }
+
+  // Join names with bullets, breaking into lines no wider than max.
+  function wrapNames(names, max) {
+    const ctx = document.createElement("canvas").getContext("2d"); ctx.font = STRIPFONT;
+    const out = [];
+    for (const n of names) {
+      const t = out.length ? `${out[out.length - 1]}  •  ${n}` : n;
+      if (out.length && ctx.measureText(t).width <= max) out[out.length - 1] = t; else out.push(n);
+    }
+    return out;
   }
 
   // Shrink the font (down to min px) until text fits; truncate only below that.
@@ -209,7 +241,7 @@
     let saved = null; try { saved = localStorage.getItem("bd-layout"); } catch (e) {}
     opt = { ...opt, layout: opt.layout || saved || (window.innerWidth < 700 ? "tall" : "wide") };
     const cv = draw(opt);
-    const name = `${opt.set}`.replace(/[^\w-]+/g, "_") + (opt.layout === "tall" ? "_portrait" : "") + ".png";
+    const name = `${opt.set}`.replace(/[^\w-]+/g, "_") + (opt.hidePulled ? "_available" : "") + (opt.layout === "tall" ? "_portrait" : "") + ".png";
     let dlg = document.getElementById("bd-dlg");
     if (!dlg) {
       dlg = document.createElement("div");
@@ -228,7 +260,7 @@
         #bd-dlg img{max-width:100%;height:auto;box-shadow:0 6px 30px #000}
         #bd-dlg .bd-hint{color:#9aa6bd;font:13px system-ui,sans-serif}
       </style>
-      <div class="bd-bar"><span class="bd-seg"><button data-l="wide">▭ 橫式</button><button data-l="tall">▯ 直式</button></span><a class="bd-pri" id="bd-dl">⬇ 下載圖片</a><button id="bd-share" hidden>分享</button><button id="bd-close">關閉</button></div>
+      <div class="bd-bar"><span class="bd-seg"><button data-l="wide">▭ 橫式</button><button data-l="tall">▯ 直式</button></span><span class="bd-seg"><button data-h="">全部顯示</button><button data-h="1">隱藏已抽出</button></span><a class="bd-pri" id="bd-dl">⬇ 下載圖片</a><button id="bd-share" hidden>分享</button><button id="bd-close">關閉</button></div>
       <div class="bd-hint">手機可以長按圖片存到相簿</div>
       <div class="bd-img"><img id="bd-img" alt=""></div>`;
       document.body.appendChild(dlg);
@@ -239,7 +271,13 @@
       b.classList.toggle("on", b.dataset.l === opt.layout);
       b.onclick = () => { try { localStorage.setItem("bd-layout", b.dataset.l); } catch (e) {} open({ ...opt, layout: b.dataset.l }); };
     });
+    dlg.querySelectorAll("[data-h]").forEach(b => {
+      b.classList.toggle("on", !!b.dataset.h === !!opt.hidePulled);
+      b.onclick = () => open({ ...opt, hidePulled: !!b.dataset.h });
+    });
+    const job = dlg._job = {};   // encoding is slow: ignore results of an older click
     cv.toBlob(blob => {
+      if (dlg._job !== job) return;
       const url = URL.createObjectURL(blob);
       dlg.querySelector("#bd-img").src = url;
       const a = dlg.querySelector("#bd-dl"); a.href = url; a.download = name;
